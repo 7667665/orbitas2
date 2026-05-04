@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Satélites en Órbita — Ecuador · EPN</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:'Exo 2',sans-serif;color:#c8e8ff;}
+canvas{position:fixed;top:0;left:0;display:block;}
+/* SCANLINES */
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,255,150,0.008) 2px,rgba(0,255,150,0.008) 4px);pointer-events:none;z-index:9998;}
+
+/* HEADER */
+.hdr{position:fixed;top:0;left:0;right:0;height:54px;background:rgba(0,4,18,0.92);border-bottom:1px solid rgba(0,245,255,0.18);display:flex;align-items:center;justify-content:space-between;padding:0 20px;z-index:200;backdrop-filter:blur(14px);}
+.logo{font-family:'Orbitron',sans-serif;font-size:13px;font-weight:900;color:#00f5ff;letter-spacing:3px;}
+.logo span{color:#ff00aa;}
+.hdr-center{font-family:'Share Tech Mono',monospace;font-size:11px;color:rgba(0,245,255,0.55);letter-spacing:3px;text-transform:uppercase;}
+.hdr-right{display:flex;gap:8px;align-items:center;}
+.live-dot{width:8px;height:8px;border-radius:50%;background:#00ff88;animation:blink 1.2s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1;box-shadow:0 0 8px #00ff88;}50%{opacity:0.3;box-shadow:none;}}
+.live-txt{font-family:'Share Tech Mono',monospace;font-size:11px;color:#00ff88;letter-spacing:2px;}
+
+/* RIGHT PANEL */
+.rpanel{position:fixed;top:54px;right:0;width:310px;bottom:170px;background:rgba(0,4,18,0.9);border-left:1px solid rgba(0,245,255,0.14);padding:14px;overflow-y:auto;z-index:150;backdrop-filter:blur(18px);}
+.rpanel::-webkit-scrollbar{width:3px;}
+.rpanel::-webkit-scrollbar-track{background:transparent;}
+.rpanel::-webkit-scrollbar-thumb{background:rgba(0,245,255,0.3);border-radius:2px;}
+.sec-title{font-family:'Orbitron',sans-serif;font-size:9px;font-weight:700;letter-spacing:3px;color:rgba(0,245,255,0.45);text-transform:uppercase;margin-bottom:9px;padding-bottom:5px;border-bottom:1px solid rgba(0,245,255,0.1);}
+
+/* SAT TYPE CARDS */
+.scard{background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.07);border-radius:5px;padding:12px;margin-bottom:8px;cursor:pointer;transition:all 0.22s;position:relative;overflow:hidden;}
+.scard:hover{background:rgba(255,255,255,0.05);}
+.scard.sel-geo{border-color:#ffe100;background:rgba(255,225,0,0.06);box-shadow:0 0 18px rgba(255,225,0,0.12);}
+.scard.sel-meo{border-color:#00aaff;background:rgba(0,170,255,0.06);box-shadow:0 0 18px rgba(0,170,255,0.12);}
+.scard.sel-leo{border-color:#00ff88;background:rgba(0,255,136,0.06);box-shadow:0 0 18px rgba(0,255,136,0.12);}
+.scard-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;}
+.scard-name{font-family:'Orbitron',sans-serif;font-size:15px;font-weight:900;letter-spacing:1px;}
+.scard-alt{font-family:'Share Tech Mono',monospace;font-size:10px;padding:2px 7px;border-radius:2px;letter-spacing:1px;}
+.scard-body{font-size:11.5px;line-height:1.65;color:rgba(200,232,255,0.75);}
+.scard-body strong{color:rgba(200,232,255,1);}
+.scard-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px;}
+.stag{font-family:'Share Tech Mono',monospace;font-size:9px;padding:2px 7px;border-radius:2px;border:1px solid;letter-spacing:1px;}
+.scard-sel{font-family:'Orbitron',sans-serif;font-size:9px;letter-spacing:2px;margin-top:7px;opacity:0.5;text-align:right;}
+
+/* ECUADOR SECTION */
+.ec-block{background:rgba(0,255,136,0.04);border:1px solid rgba(0,255,136,0.15);border-radius:5px;padding:11px;margin-bottom:8px;}
+.ec-title{font-family:'Orbitron',sans-serif;font-size:10px;font-weight:700;color:#00ff88;letter-spacing:2px;margin-bottom:7px;}
+.ec-item{display:flex;align-items:flex-start;gap:8px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:11px;line-height:1.5;}
+.ec-item:last-child{border-bottom:none;}
+.ec-ico{font-size:14px;flex-shrink:0;}
+
+/* BOTTOM PANEL */
+.bpanel{position:fixed;bottom:0;left:0;right:310px;height:170px;background:rgba(0,4,18,0.93);border-top:1px solid rgba(0,245,255,0.14);border-right:1px solid rgba(0,245,255,0.14);display:flex;align-items:center;gap:20px;padding:14px 24px;z-index:150;backdrop-filter:blur(18px);}
+
+/* SIM BUTTON */
+.sim-btn{font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;letter-spacing:2px;padding:14px 22px;border:2px solid #00f5ff;background:transparent;color:#00f5ff;cursor:pointer;transition:all 0.25s;clip-path:polygon(10px 0%,100% 0%,calc(100% - 10px) 100%,0% 100%);text-transform:uppercase;flex-shrink:0;min-width:140px;}
+.sim-btn:hover:not(:disabled){background:#00f5ff;color:#000;box-shadow:0 0 30px rgba(0,245,255,0.5);}
+.sim-btn:disabled{opacity:0.35;cursor:not-allowed;}
+.sim-btn.running{border-color:#ff00aa;color:#ff00aa;animation:pulse-btn 0.8s ease-in-out infinite;}
+@keyframes pulse-btn{0%,100%{box-shadow:0 0 10px rgba(255,0,170,0.3);}50%{box-shadow:0 0 30px rgba(255,0,170,0.7);}}
+
+/* SIGNAL INFO */
+.sig-info{flex:1;display:flex;flex-direction:column;gap:6px;}
+.sig-phase{font-family:'Orbitron',sans-serif;font-size:13px;font-weight:700;letter-spacing:2px;min-height:20px;}
+.sig-detail{font-size:12px;color:rgba(200,232,255,0.65);font-family:'Share Tech Mono',monospace;letter-spacing:1px;}
+.sig-bar{height:4px;background:rgba(255,255,255,0.08);border-radius:2px;overflow:hidden;margin-top:4px;}
+.sig-bar-fill{height:100%;width:0%;transition:width 0.1s linear;border-radius:2px;}
+
+/* LATENCY DISPLAY */
+.lat-box{background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.1);border-radius:5px;padding:12px 16px;text-align:center;min-width:120px;flex-shrink:0;}
+.lat-num{font-family:'Orbitron',sans-serif;font-size:28px;font-weight:900;line-height:1;margin-bottom:3px;}
+.lat-lbl{font-family:'Share Tech Mono',monospace;font-size:10px;color:rgba(200,232,255,0.5);letter-spacing:2px;}
+
+/* FREQ DISPLAY */
+.freq-box{background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.08);border-radius:5px;padding:10px 14px;flex-shrink:0;}
+.freq-row{display:flex;justify-content:space-between;gap:16px;margin-bottom:5px;font-size:11px;font-family:'Share Tech Mono',monospace;}
+.freq-row:last-child{margin-bottom:0;}
+.freq-lbl{color:rgba(200,232,255,0.45);}
+.freq-val{font-weight:700;}
+
+/* TOOLTIP */
+.tooltip{position:fixed;background:rgba(0,4,20,0.95);border:1px solid rgba(0,245,255,0.3);border-radius:4px;padding:8px 12px;font-family:'Share Tech Mono',monospace;font-size:11px;color:#00f5ff;pointer-events:none;z-index:300;display:none;white-space:nowrap;}
+
+/* LEGEND */
+.legend{position:fixed;top:66px;left:12px;background:rgba(0,4,18,0.82);border:1px solid rgba(0,245,255,0.12);border-radius:5px;padding:10px 14px;z-index:150;backdrop-filter:blur(12px);}
+.leg-item{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:11px;font-family:'Share Tech Mono',monospace;}
+.leg-item:last-child{margin-bottom:0;}
+.leg-dot{width:10px;height:10px;border-radius:50%;}
+.leg-line{width:24px;height:2px;border-radius:1px;}
+</style>
+</head>
+<body>
+<canvas id="space"></canvas>
+
+<!-- HEADER -->
+<div class="hdr">
+  <div class="logo">EPN · <span>Telecomunicaciones</span></div>
+  <div class="hdr-center">Simulación de Satélites en Órbita · Ecuador</div>
+  <div class="hdr-right">
+    <div class="live-dot"></div>
+    <span class="live-txt">SIMULACIÓN EN VIVO</span>
+  </div>
+</div>
+
+<!-- LEGEND -->
+<div class="legend">
+  <div class="leg-item"><div class="leg-dot" style="background:#00ff88;box-shadow:0 0 6px #00ff88;"></div><span style="color:#00ff88;">LEO</span> 160–2.000 km</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#00aaff;box-shadow:0 0 6px #00aaff;"></div><span style="color:#00aaff;">MEO</span> 5.000–20.000 km</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#ffe100;box-shadow:0 0 6px #ffe100;"></div><span style="color:#ffe100;">GEO</span> 35.786 km</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#ff4444;box-shadow:0 0 6px #ff4444;"></div><span style="color:#ff4444;">Ecuador</span> Estación tierra</div>
+</div>
+
+<!-- RIGHT PANEL -->
+<div class="rpanel">
+  <div class="sec-title">▸ Selecciona Tipo de Satélite</div>
+
+  <!-- GEO CARD -->
+  <div class="scard sel-geo" id="card-geo" onclick="selectType('GEO')">
+    <div class="scard-top">
+      <div class="scard-name" style="color:#ffe100;">🛰️ GEO</div>
+      <div class="scard-alt" style="background:rgba(255,225,0,0.12);color:#ffe100;">35.786 km</div>
+    </div>
+    <div class="scard-body">
+      <strong>Geoestacionario</strong> — parece fijo en el cielo.<br>
+      Un satélite cubre <strong>1/3 del planeta</strong> completo.<br>
+      Latencia alta (~600 ms) por la distancia.
+    </div>
+    <div class="scard-tags">
+      <span class="stag" style="border-color:rgba(255,225,0,0.4);color:#ffe100;">Ku-Band 14 GHz</span>
+      <span class="stag" style="border-color:rgba(255,225,0,0.4);color:#ffe100;">C-Band 6 GHz</span>
+    </div>
+    <div class="scard-body" style="margin-top:8px;">🇪🇨 En Ecuador: <strong>DirecTV</strong> · <strong>Claro TV</strong> · <strong>Sky</strong></div>
+    <div class="scard-sel">▶ SELECCIONADO</div>
+  </div>
+
+  <!-- MEO CARD -->
+  <div class="scard" id="card-meo" onclick="selectType('MEO')">
+    <div class="scard-top">
+      <div class="scard-name" style="color:#00aaff;">🛰️ MEO</div>
+      <div class="scard-alt" style="background:rgba(0,170,255,0.12);color:#00aaff;">~10.000 km</div>
+    </div>
+    <div class="scard-body">
+      <strong>Órbita media</strong> — balance entre cobertura y latencia.<br>
+      Principal uso: <strong>navegación GPS</strong> y algunos internet.<br>
+      Período orbital: 6–12 horas.
+    </div>
+    <div class="scard-tags">
+      <span class="stag" style="border-color:rgba(0,170,255,0.4);color:#00aaff;">L-Band GPS</span>
+      <span class="stag" style="border-color:rgba(0,170,255,0.4);color:#00aaff;">Ka-Band O3b</span>
+    </div>
+    <div class="scard-body" style="margin-top:8px;">🇪🇨 En Ecuador: <strong>GPS</strong> (navegación) · <strong>O3b/SES</strong> (internet rural)</div>
+    <div class="scard-sel">▶ CLICK PARA SELECCIONAR</div>
+  </div>
+
+  <!-- LEO CARD -->
+  <div class="scard" id="card-leo" onclick="selectType('LEO')">
+    <div class="scard-top">
+      <div class="scard-name" style="color:#00ff88;">🛰️ LEO</div>
+      <div class="scard-alt" style="background:rgba(0,255,136,0.12);color:#00ff88;">160–2.000 km</div>
+    </div>
+    <div class="scard-body">
+      <strong>Baja latencia</strong> (~40 ms) · Necesita constelaciones de <strong>cientos</strong> de satélites.<br>
+      Pasa sobre un punto en ~90 minutos.<br>
+      El futuro del internet satelital global.
+    </div>
+    <div class="scard-tags">
+      <span class="stag" style="border-color:rgba(0,255,136,0.4);color:#00ff88;">Ka-Band</span>
+      <span class="stag" style="border-color:rgba(0,255,136,0.4);color:#00ff88;">Ku-Band</span>
+      <span class="stag" style="border-color:rgba(0,255,136,0.4);color:#00ff88;">V-Band</span>
+    </div>
+    <div class="scard-body" style="margin-top:8px;">🇪🇨 En Ecuador: <strong>Starlink</strong> (licencia ARCOTEL 2022) · <strong>OneWeb</strong></div>
+    <div class="scard-sel">▶ CLICK PARA SELECCIONAR</div>
+  </div>
+
+  <!-- ECUADOR STATUS -->
+  <div class="sec-title" style="margin-top:8px;">▸ Estado en Ecuador</div>
+  <div class="ec-block">
+    <div class="ec-title">📡 Servicios Satelitales Activos</div>
+    <div class="ec-item"><span class="ec-ico">📺</span><span><strong>DirecTV</strong> (GEO) — Pay TV, >500 canales, SD/HD. Satélite SES-17 (67.5°O)</span></div>
+    <div class="ec-item"><span class="ec-ico">📡</span><span><strong>Claro TV Satelital</strong> (GEO) — Cobertura Amazonía y zonas sin cable</span></div>
+    <div class="ec-item"><span class="ec-ico">🛸</span><span><strong>Starlink</strong> (LEO) — Internet de baja latencia. Disponible 2022. Aprobado ARCOTEL</span></div>
+    <div class="ec-item"><span class="ec-ico">🌐</span><span><strong>CNT vía O3b</strong> (MEO) — Internet rural zonas remotas de Ecuador</span></div>
+    <div class="ec-item"><span class="ec-ico">📻</span><span><strong>ISDB-T</strong> (terrestre) — TV digital gratuita, apagón analógico en proceso</span></div>
+    <div class="ec-item"><span class="ec-ico">🏝️</span><span>Galápagos y Amazonía: cobertura <strong>solo satelital</strong> (ISDB-T no llega)</span></div>
+  </div>
+</div>
+
+<!-- BOTTOM PANEL -->
+<div class="bpanel">
+  <button class="sim-btn" id="simBtn" onclick="startSimulation()">⚡ SIMULAR<br>SEÑAL</button>
+
+  <div class="sig-info">
+    <div class="sig-phase" id="sigPhase" style="color:#00f5ff;">— SISTEMA LISTO —</div>
+    <div class="sig-detail" id="sigDetail">Selecciona un tipo de satélite y presiona SIMULAR SEÑAL</div>
+    <div class="sig-bar"><div class="sig-bar-fill" id="sigBar"></div></div>
+    <div class="sig-detail" id="sigStep" style="margin-top:2px;"></div>
+  </div>
+
+  <div class="freq-box" id="freqBox">
+    <div class="freq-row"><span class="freq-lbl">UPLINK</span><span class="freq-val" id="freqUp" style="color:#00f5ff;">—</span></div>
+    <div class="freq-row"><span class="freq-lbl">DOWNLINK</span><span class="freq-val" id="freqDn" style="color:#ff00aa;">—</span></div>
+    <div class="freq-row"><span class="freq-lbl">BANDA</span><span class="freq-val" id="freqBand" style="color:#ffe100;">—</span></div>
+    <div class="freq-row"><span class="freq-lbl">BITRATE</span><span class="freq-val" id="freqBr" style="color:#00ff88;">—</span></div>
+  </div>
+
+  <div class="lat-box">
+    <div class="lat-num" id="latNum" style="color:#ffe100;">—</div>
+    <div class="lat-lbl">ms LATENCIA</div>
+  </div>
+</div>
+
+<!-- TOOLTIP -->
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+// ============================================================
+//   SATELLITE ORBITAL SIMULATION · Ecuador · EPN
+// ============================================================
+const canvas = document.getElementById('space');
+const ctx = canvas.getContext('2d');
+let W, H, cx, cy, ER;
+
+function resize(){
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  cx = W * 0.41;
+  cy = H * 0.52;
+  ER = Math.min(W, H) * 0.092;
+}
+resize();
+window.addEventListener('resize', resize);
+
+const P = 0.40; // Y perspective compression
+
+// ---- STARS ----
+const STARS = Array.from({length:380}, () => ({
+  px: Math.random(), py: Math.random(),
+  r: 0.3 + Math.random()*1.6,
+  a0: 0.4 + Math.random()*0.6,
+  t: Math.random()*Math.PI*2,
+  ts: 0.015 + Math.random()*0.04
+}));
+
+// ---- NEBULA POINTS ----
+const NEBULA = Array.from({length:8}, () => ({
+  px: Math.random(), py: Math.random(),
+  r: 80 + Math.random()*150,
+  c: ['rgba(0,50,120,', 'rgba(0,80,60,', 'rgba(40,0,80,', 'rgba(0,30,100,'][Math.floor(Math.random()*4)],
+  a: 0.04 + Math.random()*0.07
+}));
+
+// ---- ORBIT RADII ----
+const R = { LEO: () => ER*2.28, MEO: () => ER*3.90, GEO: () => ER*6.55 };
+
+// ---- ORBITAL PLANES for each type ----
+// Each plane: { r_mult=1, b_fact=y compression, phi=rotation, count, speed, color, type }
+const LEO_PLANES = [
+  { b: 0.88, phi: 0.0,             count: 5, speed: 0.013 },
+  { b: 0.42, phi: Math.PI/3,       count: 4, speed: 0.015 },
+  { b: 0.14, phi: Math.PI*0.72,    count: 3, speed: 0.014 },
+];
+
+// Build satellite arrays
+function makeSats(planes, type) {
+  const sats = [];
+  planes.forEach((pl, pi) => {
+    for (let i = 0; i < pl.count; i++) {
+      sats.push({
+        theta: (i / pl.count) * Math.PI * 2 + pi * 0.7,
+        speed: pl.speed,
+        b: pl.b,
+        phi: pl.phi,
+        plane: pi,
+        type,
+        trail: []
+      });
+    }
+  });
+  return sats;
+}
+
+const leoSats = makeSats(LEO_PLANES, 'LEO');
+const meoSats = makeSats([{ b: 0.52, phi: Math.PI/5, count: 6, speed: 0.004 }], 'MEO');
+const geoSats = makeSats([{ b: 0.20, phi: 0.05,     count: 3, speed: 0.00007 }], 'GEO');
+
+// Satellite position on tilted ellipse
+function satPos(sat, type) {
+  const a = R[type]();
+  const b = a * sat.b;
+  const phi = sat.phi;
+  const t = sat.theta;
+  return {
+    x: cx + a*Math.cos(t)*Math.cos(phi) - b*Math.sin(t)*Math.sin(phi),
+    y: cy + (a*Math.cos(t)*Math.sin(phi) + b*Math.sin(t)*Math.cos(phi)) * P
+  };
+}
+
+// Ecuador ground station position
+const EQ = () => ({ x: cx + ER*0.18, y: cy + ER*0.06 });
+
+// ---- COLORS ----
+const C = { LEO: '#00ff88', MEO: '#00aaff', GEO: '#ffe100' };
+
+// ---- STATE ----
+let selectedType = 'GEO';
+let simState = 'IDLE'; // IDLE | UPLINK | SAT_PROCESS | DOWNLINK | RECEIVED
+let simStart = 0;
+let simSatPos = null;
+let latencyCount = 0;
+let latencyTarget = 0;
+let latencyAnim = null;
+const PHASES = {
+  GEO: { uplink: 1500, process: 400, downlink: 1100, received: 2500, lat: 600, cov: 3.2, freq: {up:'14.0 GHz', dn:'11.7 GHz', band:'Ku-Band', br:'45 Mbps'} },
+  MEO: { uplink: 900,  process: 400, downlink: 750,  received: 2500, lat: 150, cov: 2.0, freq: {up:'29.5 GHz', dn:'19.7 GHz', band:'Ka-Band', br:'1.6 Gbps'} },
+  LEO: { uplink: 450,  process: 300, downlink: 400,  received: 2500, lat: 38,  cov: 1.35, freq: {up:'14.0 GHz', dn:'10.7 GHz', band:'Ku/Ka-Band', br:'300 Mbps'} },
+};
+const PHASE_NAMES = {
+  IDLE: '— SISTEMA LISTO —',
+  UPLINK: '↑ TRANSMITIENDO UPLINK',
+  SAT_PROCESS: '⚙ PROCESANDO EN SATÉLITE',
+  DOWNLINK: '↓ TRANSMITIENDO DOWNLINK',
+  RECEIVED: '✓ SEÑAL RECIBIDA',
+};
+const PHASE_DETAIL = {
+  IDLE: 'Selecciona satélite y presiona SIMULAR',
+  UPLINK: 'Señal subiendo desde Ecuador → Satélite',
+  SAT_PROCESS: 'Transponder amplifica y retransmite',
+  DOWNLINK: 'Señal bajando → Cobertura en tierra',
+  RECEIVED: 'Decodificación exitosa en receptor',
+};
+const PHASE_COLORS = { IDLE:'#00f5ff', UPLINK:'#ff00aa', SAT_PROCESS:'#ffe100', DOWNLINK:'#00aaff', RECEIVED:'#00ff88' };
+
+// ---- SIGNAL PARTICLES ----
+let particles = [];
+function buildParticles(from, to, n, col) {
+  const arr = [];
+  for (let i = 0; i < n; i++) {
+    arr.push({ progress: -(i / n) * 0.7, from, to, col, done: false });
+  }
+  return arr;
+}
+
+// ============================================================
+//   DRAWING FUNCTIONS
+// ============================================================
+
+function drawBackground() {
+  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W,H)*0.75);
+  grad.addColorStop(0, '#00061a');
+  grad.addColorStop(0.5, '#000410');
+  grad.addColorStop(1, '#000208');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Nebula blobs
+  NEBULA.forEach(n => {
+    const g = ctx.createRadialGradient(n.px*W, n.py*H, 0, n.px*W, n.py*H, n.r);
+    g.addColorStop(0, n.c + n.a + ')');
+    g.addColorStop(1, n.c + '0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(n.px*W, n.py*H, n.r, 0, Math.PI*2);
+    ctx.fill();
+  });
+}
+
+function drawStars(t) {
+  STARS.forEach(s => {
+    const alpha = s.a0 * (0.5 + 0.5 * Math.sin(s.t + t * s.ts));
+    ctx.beginPath();
+    ctx.arc(s.px*W, s.py*H, s.r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(220,240,255,${alpha})`;
+    ctx.fill();
+  });
+}
+
+function drawOrbitRing(r, b, phi, color, label, dashed) {
+  const a = r;
+  const steps = 200;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 0.28;
+  if (dashed) ctx.setLineDash([4, 8]);
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const t = (i / steps) * Math.PI * 2;
+    const x = cx + a*Math.cos(t)*Math.cos(phi) - b*Math.sin(t)*Math.sin(phi);
+    const y = cy + (a*Math.cos(t)*Math.sin(phi) + b*Math.sin(t)*Math.cos(phi)) * P;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function drawEarth() {
+  // Atmosphere glow
+  const atmGrad = ctx.createRadialGradient(cx, cy, ER*0.85, cx, cy, ER*1.32);
+  atmGrad.addColorStop(0, 'rgba(30,120,220,0.18)');
+  atmGrad.addColorStop(0.5, 'rgba(20,80,160,0.08)');
+  atmGrad.addColorStop(1, 'rgba(0,30,80,0)');
+  ctx.beginPath();
+  ctx.arc(cx, cy, ER*1.32, 0, Math.PI*2);
+  ctx.fillStyle = atmGrad;
+  ctx.fill();
+
+  // Earth base
+  const earthGrad = ctx.createRadialGradient(cx - ER*0.25, cy - ER*0.25, ER*0.1, cx, cy, ER);
+  earthGrad.addColorStop(0, '#1a5fa8');
+  earthGrad.addColorStop(0.4, '#0e4080');
+  earthGrad.addColorStop(0.8, '#082050');
+  earthGrad.addColorStop(1, '#040f2a');
+  ctx.beginPath();
+  ctx.arc(cx, cy, ER, 0, Math.PI*2);
+  ctx.fillStyle = earthGrad;
+  ctx.fill();
+
+  // Clip to Earth
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, ER, 0, Math.PI*2);
+  ctx.clip();
+
+  // South America (simplified)
+  ctx.fillStyle = '#1a5c30';
+  ctx.beginPath();
+  // Outline approximation — Colombia/Ecuador top-left to Patagonia bottom
+  ctx.moveTo(cx - ER*0.28, cy - ER*0.38);
+  ctx.bezierCurveTo(cx - ER*0.18, cy - ER*0.45, cx + ER*0.02, cy - ER*0.42, cx + ER*0.10, cy - ER*0.30);
+  ctx.bezierCurveTo(cx + ER*0.22, cy - ER*0.15, cx + ER*0.28, cy + ER*0.12, cx + ER*0.22, cy + ER*0.38);
+  ctx.bezierCurveTo(cx + ER*0.12, cy + ER*0.60, cx - ER*0.02, cy + ER*0.72, cx - ER*0.10, cy + ER*0.58);
+  ctx.bezierCurveTo(cx - ER*0.22, cy + ER*0.38, cx - ER*0.30, cy + ER*0.12, cx - ER*0.34, cy - ER*0.12);
+  ctx.bezierCurveTo(cx - ER*0.32, cy - ER*0.28, cx - ER*0.32, cy - ER*0.30, cx - ER*0.28, cy - ER*0.38);
+  ctx.fill();
+
+  // North America (partial)
+  ctx.fillStyle = '#1e6638';
+  ctx.beginPath();
+  ctx.moveTo(cx - ER*0.60, cy - ER*0.85);
+  ctx.bezierCurveTo(cx - ER*0.30, cy - ER*0.90, cx + ER*0.10, cy - ER*0.70, cx + ER*0.18, cy - ER*0.55);
+  ctx.bezierCurveTo(cx + ER*0.06, cy - ER*0.42, cx - ER*0.10, cy - ER*0.40, cx - ER*0.28, cy - ER*0.38);
+  ctx.bezierCurveTo(cx - ER*0.42, cy - ER*0.50, cx - ER*0.62, cy - ER*0.68, cx - ER*0.60, cy - ER*0.85);
+  ctx.fill();
+
+  // Ecuador highlight
+  ctx.beginPath();
+  ctx.arc(cx + ER*0.06, cy - ER*0.32, ER*0.055, 0, Math.PI*2);
+  ctx.fillStyle = 'rgba(255,225,0,0.35)';
+  ctx.fill();
+
+  // Ocean shimmer
+  ctx.fillStyle = 'rgba(60,150,255,0.06)';
+  ctx.fillRect(cx - ER, cy - ER, ER*2, ER*2);
+
+  ctx.restore();
+
+  // Terminator (day/night line) - subtle
+  const termGrad = ctx.createLinearGradient(cx + ER*0.3, cy - ER, cx + ER, cy + ER);
+  termGrad.addColorStop(0, 'transparent');
+  termGrad.addColorStop(1, 'rgba(0,0,8,0.45)');
+  ctx.beginPath();
+  ctx.arc(cx, cy, ER, 0, Math.PI*2);
+  ctx.fillStyle = termGrad;
+  ctx.fill();
+
+  // Earth border glow
+  ctx.beginPath();
+  ctx.arc(cx, cy, ER, 0, Math.PI*2);
+  ctx.strokeStyle = 'rgba(60,160,255,0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+function drawEquador() {
+  const eq = EQ();
+  const t = Date.now() * 0.003;
+
+  // Pulsing rings
+  [1.6, 2.4, 3.2].forEach((s, i) => {
+    const a = Math.max(0, 0.5 - (s - 1.6) * 0.25 - (t % (Math.PI*2)) / (Math.PI*2) * 0.4);
+    ctx.beginPath();
+    ctx.arc(eq.x, eq.y, s * 5, 0, Math.PI*2);
+    ctx.strokeStyle = `rgba(255,60,60,${a})`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  });
+
+  // Main dot
+  ctx.beginPath();
+  ctx.arc(eq.x, eq.y, 6, 0, Math.PI*2);
+  const dg = ctx.createRadialGradient(eq.x, eq.y, 0, eq.x, eq.y, 6);
+  dg.addColorStop(0, '#fff');
+  dg.addColorStop(0.4, '#ff4444');
+  dg.addColorStop(1, '#aa0000');
+  ctx.fillStyle = dg;
+  ctx.shadowBlur = 16;
+  ctx.shadowColor = '#ff0000';
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Label
+  ctx.font = '700 10px Orbitron';
+  ctx.fillStyle = '#ff6666';
+  ctx.fillText('ECUADOR', eq.x + 10, eq.y - 8);
+  ctx.font = '9px Share Tech Mono';
+  ctx.fillStyle = 'rgba(255,100,100,0.7)';
+  ctx.fillText('0°S · 78°O', eq.x + 10, eq.y + 4);
+
+  // Upward beam (ground station antenna icon)
+  ctx.strokeStyle = 'rgba(255,80,80,0.3)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(eq.x, eq.y - 6);
+  ctx.lineTo(eq.x - 6, eq.y + 10);
+  ctx.lineTo(eq.x + 6, eq.y + 10);
+  ctx.closePath();
+  ctx.stroke();
+}
+
+function drawSatellite(pos, type, name, idx, isSimTarget) {
+  const col = C[type];
+  const r = type === 'GEO' ? 5 : type === 'MEO' ? 4 : 3.5;
+
+  ctx.save();
+  ctx.shadowBlur = isSimTarget ? 25 : 12;
+  ctx.shadowColor = col;
+
+  ctx.beginPath();
+  ctx.arc(pos.x, pos.y, r, 0, Math.PI*2);
+  const g = ctx.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, r);
+  g.addColorStop(0, '#fff');
+  g.addColorStop(0.5, col);
+  g.addColorStop(1, col + '88');
+  ctx.fillStyle = g;
+  ctx.fill();
+
+  if (isSimTarget) {
+    // Highlight ring
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, r + 4, 0, Math.PI*2);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = 0.7 + 0.3 * Math.sin(Date.now() * 0.008);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // Name label
+    ctx.font = '700 9px Orbitron';
+    ctx.fillStyle = col;
+    ctx.fillText(name, pos.x + 10, pos.y - 6);
+  }
+
+  ctx.restore();
+}
+
+function drawSatelliteBody(pos, type) {
+  // Draw tiny satellite body (solar panels)
+  const col = C[type];
+  const sc = type === 'GEO' ? 1.4 : 1;
+  ctx.save();
+  ctx.translate(pos.x, pos.y);
+  ctx.fillStyle = '#334455';
+  ctx.fillRect(-3*sc, -2*sc, 6*sc, 4*sc);
+  // Solar panels
+  ctx.fillStyle = col;
+  ctx.globalAlpha = 0.6;
+  ctx.fillRect(-8*sc, -1*sc, 4*sc, 2*sc);
+  ctx.fillRect(4*sc, -1*sc, 4*sc, 2*sc);
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+// ---- SIGNAL BEAM DRAWING ----
+function lerpPt(a, b, t) { return { x: a.x + (b.x-a.x)*t, y: a.y + (b.y-a.y)*t }; }
+
+function drawBeam(from, to, progress, color, reverse) {
+  const p0 = reverse ? to : from;
+  const p1 = reverse ? from : to;
+  const end = lerpPt(p0, p1, Math.min(progress, 1));
+
+  ctx.save();
+  ctx.shadowBlur = 18;
+  ctx.shadowColor = color;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.55;
+  ctx.setLineDash([6, 5]);
+  ctx.beginPath();
+  ctx.moveTo(p0.x, p0.y);
+  ctx.lineTo(end.x, end.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Traveling dot
+  if (progress > 0 && progress < 1.2) {
+    const dp = Math.min(progress, 1);
+    const dp2 = Math.min(Math.max(progress - 0.1, 0), 1);
+    const dot = lerpPt(p0, p1, dp);
+    const dotTrail = lerpPt(p0, p1, dp2);
+
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 24;
+    ctx.beginPath();
+    ctx.arc(dot.x, dot.y, 4, 0, Math.PI*2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+
+    // Multiple trailing packets
+    for (let i = 1; i <= 4; i++) {
+      const tp = Math.max(dp - i*0.06, 0);
+      const tpt = lerpPt(p0, p1, tp);
+      ctx.globalAlpha = 0.5 / i;
+      ctx.beginPath();
+      ctx.arc(tpt.x, tpt.y, 3 - i*0.4, 0, Math.PI*2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawCoverage(satPos, progress, color, covFactor) {
+  if (progress <= 0) return;
+  const eq = EQ();
+  const maxR = ER * covFactor;
+  const r = maxR * Math.min(progress, 1);
+  const alpha = 0.12 * Math.min(progress, 1) * (2 - Math.min(progress, 1));
+
+  ctx.save();
+  // Coverage ellipse on Earth surface
+  ctx.beginPath();
+  ctx.ellipse(eq.x - ER*0.1, eq.y, r, r*0.5, 0, 0, Math.PI*2);
+  ctx.fillStyle = color + '22';
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.globalAlpha = alpha * 4;
+  ctx.setLineDash([4, 6]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Beam lines from satellite to coverage area edge
+  ctx.globalAlpha = 0.18 * Math.min(progress, 1);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  [-1, -0.5, 0, 0.5, 1].forEach(f => {
+    const edgeX = eq.x - ER*0.1 + r*f;
+    const edgeY = eq.y + (r*0.5)*Math.sqrt(1 - f*f) * (f > 0 ? 0.3 : -0.3);
+    ctx.beginPath();
+    ctx.moveTo(satPos.x, satPos.y);
+    ctx.lineTo(edgeX, edgeY);
+    ctx.stroke();
+  });
+
+  ctx.restore();
+}
+
+function drawSatProcess(pos, progress) {
+  if (progress <= 0) return;
+  const rings = 3;
+  for (let i = 0; i < rings; i++) {
+    const rp = (progress + i/rings) % 1;
+    const r = 8 + rp * 22;
+    const a = (1 - rp) * 0.7;
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, r, 0, Math.PI*2);
+    ctx.strokeStyle = `rgba(255,225,0,${a})`;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+  // Processing label
+  ctx.font = '700 9px Orbitron';
+  ctx.fillStyle = '#ffe100';
+  ctx.globalAlpha = 0.8;
+  ctx.fillText('TRANSPONDER', pos.x + 14, pos.y - 12);
+  ctx.fillText('PROCESANDO', pos.x + 14, pos.y + 2);
+  ctx.globalAlpha = 1;
+}
+
+// ============================================================
+//   SIMULATION STATE MACHINE
+// ============================================================
+function selectType(type) {
+  selectedType = type;
+  ['geo','meo','leo'].forEach(t => {
+    const el = document.getElementById('card-'+t);
+    el.className = 'scard' + (t.toUpperCase() === type ? ' sel-'+t : '');
+    el.querySelector('.scard-sel').textContent = t.toUpperCase() === type ? '▶ SELECCIONADO' : '▶ CLICK PARA SELECCIONAR';
+  });
+  if (simState === 'IDLE') {
+    setStatus('IDLE', selectedType);
+  }
+}
+
+function setStatus(phase, type) {
+  const col = PHASE_COLORS[phase];
+  document.getElementById('sigPhase').textContent = PHASE_NAMES[phase];
+  document.getElementById('sigPhase').style.color = col;
+  document.getElementById('sigDetail').textContent = PHASE_DETAIL[phase];
+  document.getElementById('sigDetail').style.color = 'rgba(200,232,255,0.65)';
+
+  const bar = document.getElementById('sigBar');
+  const fill = document.getElementById('sigBar').querySelector ? document.getElementById('sigBar') : null;
+
+  if (type && PHASES[type]) {
+    const ph = PHASES[type];
+    document.getElementById('freqUp').textContent = ph.freq.up;
+    document.getElementById('freqDn').textContent = ph.freq.dn;
+    document.getElementById('freqBand').textContent = ph.freq.band;
+    document.getElementById('freqBr').textContent = ph.freq.br;
+  }
+}
+
+function getNearestSat(type) {
+  const sats = type === 'GEO' ? geoSats : type === 'MEO' ? meoSats : leoSats;
+  const eq = EQ();
+  let best = null, bestD = Infinity;
+  sats.forEach(s => {
+    const pos = satPos(s, type);
+    const d = Math.hypot(pos.x - eq.x, pos.y - eq.y);
+    if (d < bestD) { bestD = d; best = pos; }
+  });
+  return best;
+}
+
+let simSat = null;
+let simPhaseStart = 0;
+let simPhaseIdx = 0;
+const SIM_PHASES = ['UPLINK','SAT_PROCESS','DOWNLINK','RECEIVED'];
+
+function startSimulation() {
+  if (simState !== 'IDLE') return;
+  simSat = getNearestSat(selectedType);
+  simState = 'UPLINK';
+  simPhaseStart = Date.now();
+  simPhaseIdx = 0;
+  document.getElementById('simBtn').disabled = true;
+  document.getElementById('simBtn').classList.add('running');
+  document.getElementById('latNum').textContent = '—';
+  setStatus('UPLINK', selectedType);
+  // Start latency counter when RECEIVED
+}
+
+let latAnim = null;
+function animateLatency(target) {
+  let val = 0;
+  const step = target / 40;
+  clearInterval(latAnim);
+  latAnim = setInterval(() => {
+    val = Math.min(val + step, target);
+    document.getElementById('latNum').textContent = Math.round(val);
+    document.getElementById('latNum').style.color = target < 80 ? '#00ff88' : target < 300 ? '#00aaff' : '#ffe100';
+    if (val >= target) clearInterval(latAnim);
+  }, 35);
+}
+
+function updateSimulation() {
+  if (simState === 'IDLE') return;
+  const ph = PHASES[selectedType];
+  const durations = [ph.uplink, ph.process, ph.downlink, ph.received];
+  const elapsed = Date.now() - simPhaseStart;
+  const curDur = durations[simPhaseIdx];
+  const progress = elapsed / curDur;
+
+  // Update progress bar
+  const totalDur = durations.reduce((a,b)=>a+b,0);
+  let totalElapsed = durations.slice(0, simPhaseIdx).reduce((a,b)=>a+b,0) + elapsed;
+  document.getElementById('sigBar').style.width = Math.min(totalElapsed / totalDur * 100, 100) + '%';
+  document.getElementById('sigBar').style.background = PHASE_COLORS[SIM_PHASES[simPhaseIdx]];
+
+  if (progress >= 1) {
+    simPhaseIdx++;
+    simPhaseStart = Date.now();
+    if (simPhaseIdx >= SIM_PHASES.length) {
+      simState = 'IDLE';
+      simSat = null;
+      document.getElementById('simBtn').disabled = false;
+      document.getElementById('simBtn').classList.remove('running');
+      document.getElementById('sigBar').style.width = '100%';
+      setStatus('IDLE', selectedType);
+      return;
+    }
+    simState = SIM_PHASES[simPhaseIdx];
+    setStatus(simState, selectedType);
+    if (simState === 'RECEIVED') animateLatency(ph.lat);
+  }
+}
+
+function drawSimulation() {
+  if (simState === 'IDLE' || !simSat) return;
+  const eq = EQ();
+  const ph = PHASES[selectedType];
+  const col = C[selectedType];
+  const durations = [ph.uplink, ph.process, ph.downlink, ph.received];
+  const elapsed = Date.now() - simPhaseStart;
+  const progress = elapsed / durations[simPhaseIdx];
+
+  if (simState === 'UPLINK') {
+    drawBeam(eq, simSat, progress, col, false);
+  }
+  if (simState === 'SAT_PROCESS') {
+    // Keep uplink visible
+    drawBeam(eq, simSat, 1, col, false);
+    drawSatProcess(simSat, progress);
+  }
+  if (simState === 'DOWNLINK') {
+    drawBeam(eq, simSat, 1, col, false);
+    drawBeam(simSat, eq, progress, col, false);
+    drawCoverage(simSat, progress, col, ph.cov);
+  }
+  if (simState === 'RECEIVED') {
+    drawCoverage(simSat, 1.0, col, ph.cov);
+    // Received pulse at Ecuador
+    const pulseR = 8 + 10 * (progress % 0.5) * 2;
+    const pulseA = 1 - (progress % 0.5) * 2;
+    ctx.beginPath();
+    ctx.arc(eq.x, eq.y, pulseR, 0, Math.PI*2);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = Math.max(0, pulseA);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // "RECIBIDO" label
+    ctx.font = '700 11px Orbitron';
+    ctx.fillStyle = col;
+    ctx.shadowBlur = 12;
+    ctx.shadowColor = col;
+    ctx.fillText('✓ RECIBIDO', eq.x + 12, eq.y + 18);
+    ctx.shadowBlur = 0;
+  }
+}
+
+// ---- TOOLTIP on canvas hover ----
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const tip = document.getElementById('tooltip');
+  let found = false;
+
+  const checkSats = [
+    { sats: geoSats, type: 'GEO', names: ['DirecTV-12','SES-17','Claro-SAT'] },
+    { sats: meoSats, type: 'MEO', names: ['GPS-IIF','GPS-IIF','O3b-m6','O3b-m6','GPS-IIF','GPS-IIF'] },
+    { sats: leoSats, type: 'LEO', names: leoSats.map((s,i) => `Starlink-SL${1000+i*31}`) }
+  ];
+
+  for (const group of checkSats) {
+    for (let i = 0; i < group.sats.length; i++) {
+      const pos = satPos(group.sats[i], group.type);
+      if (Math.hypot(mx - pos.x, my - pos.y) < 12) {
+        tip.style.display = 'block';
+        tip.style.left = (e.clientX + 14) + 'px';
+        tip.style.top = (e.clientY - 8) + 'px';
+        tip.style.borderColor = C[group.type];
+        tip.style.color = C[group.type];
+        const lat = group.type === 'GEO' ? 600 : group.type === 'MEO' ? 150 : 40;
+        tip.textContent = `${group.names[i] || group.type + '-SAT'} · ${group.type} · Latencia ~${lat}ms`;
+        found = true;
+        break;
+      }
+    }
+    if (found) break;
+  }
+  if (!found) tip.style.display = 'none';
+});
+canvas.addEventListener('mouseleave', () => { document.getElementById('tooltip').style.display = 'none'; });
+
+// ============================================================
+//   MAIN ANIMATION LOOP
+// ============================================================
+let frame = 0;
+function loop(timestamp) {
+  const t = timestamp * 0.001;
+
+  ctx.clearRect(0, 0, W, H);
+
+  drawBackground();
+  drawStars(t);
+
+  // Draw orbit rings for all types
+  // LEO planes
+  LEO_PLANES.forEach(pl => {
+    const a = R.LEO();
+    drawOrbitRing(a, a*pl.b, pl.phi, C.LEO, 'LEO', true);
+  });
+  // MEO
+  drawOrbitRing(R.MEO(), R.MEO()*0.52, Math.PI/5, C.MEO, 'MEO', false);
+  // GEO
+  drawOrbitRing(R.GEO(), R.GEO()*0.20, 0.05, C.GEO, 'GEO', false);
+
+  // Orbit ring labels (drawn on canvas)
+  ctx.save();
+  ctx.font = '700 9px Orbitron';
+  ctx.globalAlpha = 0.45;
+  // LEO label
+  ctx.fillStyle = C.LEO;
+  ctx.fillText('LEO  160-2000km', cx + R.LEO()*0.72, cy - R.LEO()*P*0.92);
+  // MEO label
+  ctx.fillStyle = C.MEO;
+  ctx.fillText('MEO  5000-20000km', cx + R.MEO()*0.68, cy - R.MEO()*P*0.92);
+  // GEO label
+  ctx.fillStyle = C.GEO;
+  ctx.fillText('GEO  35.786km', cx + R.GEO()*0.62, cy - R.GEO()*P*0.92);
+  ctx.restore();
+
+  // Draw Earth
+  drawEarth();
+
+  // Draw Ecuador marker
+  drawEquador();
+
+  // Update satellite positions
+  [geoSats, meoSats, leoSats].forEach((arr, i) => {
+    const type = ['GEO','MEO','LEO'][i];
+    arr.forEach((s, si) => {
+      s.theta += s.speed;
+      const pos = satPos(s, type);
+      const isSim = simSat && simState !== 'IDLE' &&
+        Math.round(simSat.x) === Math.round(getNearestSatPos(type, si, arr));
+      drawSatellite(pos, type, ['DirecTV-12','SES-17','Claro-SAT','GPS-IIF','O3b','Starlink'][si] || type+'-'+si, si, false);
+    });
+  });
+
+  // Highlight nearest sat for selected type
+  if (simState === 'IDLE') {
+    const nearPos = getNearestSat(selectedType);
+    if (nearPos) {
+      ctx.save();
+      ctx.shadowBlur = 20;
+      ctx.shadowColor = C[selectedType];
+      ctx.strokeStyle = C[selectedType];
+      ctx.lineWidth = 1.5;
+      ctx.globalAlpha = 0.6 + 0.4*Math.sin(t*3);
+      ctx.beginPath();
+      ctx.arc(nearPos.x, nearPos.y, 10, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.font = '700 9px Orbitron';
+      ctx.fillStyle = C[selectedType];
+      ctx.shadowBlur = 8;
+      const names = { GEO: 'DirecTV-12', MEO: 'GPS-IIF', LEO: 'Starlink-SL1000' };
+      ctx.fillText(names[selectedType], nearPos.x + 12, nearPos.y - 5);
+      ctx.shadowBlur = 0;
+      ctx.restore();
+
+      // Dashed line from Ecuador to target sat
+      const eq = EQ();
+      ctx.save();
+      ctx.setLineDash([3, 6]);
+      ctx.strokeStyle = C[selectedType];
+      ctx.globalAlpha = 0.18;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(eq.x, eq.y);
+      ctx.lineTo(nearPos.x, nearPos.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // Draw signal simulation
+  updateSimulation();
+  drawSimulation();
+
+  frame++;
+  requestAnimationFrame(loop);
+}
+
+function getNearestSatPos(type, idx, arr) {
+  // Dummy — used for highlight logic
+  return 0;
+}
+
+// Init
+selectType('GEO');
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
